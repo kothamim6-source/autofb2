@@ -12,7 +12,9 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 import { copyTextToClipboard } from '../utils/clipboard';
 
 const APP_SHARE_URL =
-  'https://ais-pre-alpeky74uvfqltn4k3jvbw-599166212358.europe-west2.run.app';
+  typeof window !== 'undefined'
+    ? window.location.origin
+    : 'https://ais-pre-alpeky74uvfqltn4k3jvbw-599166212358.europe-west2.run.app';
 
 interface PWAInstallButtonProps {
   onNotify?: (msg: string, kind?: 'click' | 'success' | 'alert') => void;

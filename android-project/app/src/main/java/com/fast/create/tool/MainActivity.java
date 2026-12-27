@@ -29,9 +29,23 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.webkit.ProxyConfig;
 import androidx.webkit.ProxyController;
 import androidx.webkit.WebViewFeature;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
     private static final String PREFS_NAME = "AgentPrefs";
@@ -41,6 +55,7 @@ public class MainActivity extends AppCompatActivity {
     private CookieManager cookieManager;
     private SharedPreferences prefs;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
     private final Random random = new Random();
 
     private ScrollView menuCard;
@@ -61,6 +76,8 @@ public class MainActivity extends AppCompatActivity {
     private String saved2faSecret = "";
     private String genderMode = "mixed";
     private String namePrefix = "";
+    private String tempMailSid = "";
+    private String tempMailAddr = "";
     private Button btnDesktop;
 
     private static final String[] MALE_FIRST = {
@@ -109,6 +126,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setDatabaseEnabled(true);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setUserAgentString(userAgents.get(0));
         webView.setWebViewClient(new WebViewClient());
         webView.loadUrl(TARGET_URL);
@@ -437,18 +455,83 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showTempMailDialog() {
-        String email = "oliverwilson" + (100 + random.nextInt(899)) + "@ruutukf.com";
-        new AlertDialog.Builder(this)
-                .setTitle("Temp Mail")
-                .setMessage("Generated Temp Mail:\n" + email)
-                .setPositiveButton("Use & Copy", (d, w) -> {
-                    savedNumber = email;
-                    prefs.edit().putString("saved_number", email).apply();
-                    copyToClipboard("Temp Mail", email);
-                })
-                .setNeutralButton("New Mail", (d, w) -> showTempMailDialog())
-                .setNegativeButton("Back", null)
-                .show();
+        showToast("Generating live Temp Mail...");
+        networkExecutor.execute(() -> {
+            try {
+                String jsonStr = httpGet("https://api.guerrillamail.com/ajax.php?f=get_email_address&ip=127.0.0.1&agent=AutoFbPro");
+                JSONObject obj = new JSONObject(jsonStr);
+                String email = obj.optString("email_addr", "");
+                String sid = obj.optString("sid_token", "");
+                mainHandler.post(() -> {
+                    if (email.isEmpty()) {
+                        showToast("Temp Mail API error");
+                        return;
+                    }
+                    tempMailAddr = email;
+                    tempMailSid = sid;
+                    new AlertDialog.Builder(this)
+                            .setTitle("Temp Mail (Live)")
+                            .setMessage("Address:\n" + email)
+                            .setPositiveButton("Use & Copy", (d, w) -> {
+                                savedNumber = email;
+                                prefs.edit().putString("saved_number", email).apply();
+                                copyToClipboard("Temp Mail", email);
+                            })
+                            .setNeutralButton("Check Inbox", (d, w) -> checkTempMailInbox())
+                            .setNegativeButton("Back", null)
+                            .show();
+                });
+            } catch (Exception e) {
+                mainHandler.post(() -> showToast("Temp Mail Error: " + e.getMessage()));
+            }
+        });
+    }
+
+    private void checkTempMailInbox() {
+        if (tempMailSid.isEmpty()) {
+            showToast("Generate Temp Mail first");
+            return;
+        }
+        showToast("Checking live inbox...");
+        networkExecutor.execute(() -> {
+            try {
+                String url = "https://api.guerrillamail.com/ajax.php?f=check_email&seq=0&sid_token="
+                        + URLEncoder.encode(tempMailSid, "UTF-8");
+                JSONObject obj = new JSONObject(httpGet(url));
+                JSONArray list = obj.optJSONArray("list");
+                StringBuilder sb = new StringBuilder();
+                String foundOtp = null;
+                if (list != null && list.length() > 0) {
+                    for (int i = 0; i < Math.min(3, list.length()); i++) {
+                        JSONObject item = list.getJSONObject(i);
+                        String subj = item.optString("mail_subject", "");
+                        String ex = item.optString("mail_excerpt", "");
+                        sb.append("• ").append(subj).append("\n").append(ex).append("\n\n");
+                        if (foundOtp == null) {
+                            Matcher m = Pattern.compile("\\b(\\d{5,8})\\b").matcher(subj + " " + ex);
+                            if (m.find()) foundOtp = m.group(1);
+                        }
+                    }
+                } else {
+                    sb.append("No emails yet for:\n").append(tempMailAddr);
+                }
+                final String otpFinal = foundOtp;
+                final String msgFinal = sb.toString().trim();
+                mainHandler.post(() -> {
+                    AlertDialog.Builder b = new AlertDialog.Builder(this)
+                            .setTitle("Live Inbox")
+                            .setMessage(msgFinal)
+                            .setNeutralButton("Refresh", (d, w) -> checkTempMailInbox())
+                            .setNegativeButton("Back", null);
+                    if (otpFinal != null) {
+                        b.setPositiveButton("Copy OTP (" + otpFinal + ")", (d, w) -> copyToClipboard("OTP", otpFinal));
+                    }
+                    b.show();
+                });
+            } catch (Exception e) {
+                mainHandler.post(() -> showToast("Inbox Error: " + e.getMessage()));
+            }
+        });
     }
 
     private void showNameSetDialog() {
@@ -500,17 +583,103 @@ public class MainActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Outlook Code")
                 .setView(input)
-                .setPositiveButton("Save Line", (d, w) -> {
+                .setPositiveButton("Get Latest Mail", (d, w) -> {
                     String line = input.getText().toString().trim();
-                    if (line.contains("@")) {
-                        copyToClipboard("Outlook", line);
-                        showToast("Outlook account ready for code fetch");
-                    } else {
-                        showToast("Invalid Outlook line format");
+                    String[] parts = line.split("\\|");
+                    if (parts.length < 4) {
+                        showToast("Format: email|pass|refresh_token|client_id");
+                        return;
                     }
+                    String refreshToken = parts[2].trim();
+                    String clientId = parts[3].trim();
+                    showToast("Fetching Outlook code...");
+                    networkExecutor.execute(() -> {
+                        try {
+                            String form = "client_id=" + URLEncoder.encode(clientId, "UTF-8")
+                                    + "&refresh_token=" + URLEncoder.encode(refreshToken, "UTF-8")
+                                    + "&grant_type=refresh_token"
+                                    + "&scope=" + URLEncoder.encode("https://graph.microsoft.com/Mail.Read offline_access", "UTF-8");
+                            JSONObject tok = new JSONObject(httpPostForm("https://login.microsoftonline.com/common/oauth2/v2.0/token", form));
+                            String access = tok.optString("access_token", "");
+                            if (access.isEmpty()) {
+                                throw new Exception(tok.optString("error_description", "OAuth failed"));
+                            }
+                            JSONObject mail = new JSONObject(httpGetAuth("https://graph.microsoft.com/v1.0/me/messages?$top=5&$select=subject,bodyPreview", access));
+                            JSONArray arr = mail.optJSONArray("value");
+                            String foundCode = null;
+                            String preview = "No recent messages";
+                            if (arr != null && arr.length() > 0) {
+                                preview = arr.getJSONObject(0).optString("subject", "") + "\n" + arr.getJSONObject(0).optString("bodyPreview", "");
+                                for (int i = 0; i < arr.length(); i++) {
+                                    String txt = arr.getJSONObject(i).optString("subject", "") + " " + arr.getJSONObject(i).optString("bodyPreview", "");
+                                    Matcher m = Pattern.compile("(?:FB-|\\b)(\\d{5,8})\\b").matcher(txt);
+                                    if (m.find()) {
+                                        foundCode = m.group(1);
+                                        break;
+                                    }
+                                }
+                            }
+                            final String codeOut = foundCode;
+                            final String previewOut = preview;
+                            mainHandler.post(() -> {
+                                if (codeOut != null) {
+                                    copyToClipboard("Outlook Code", codeOut);
+                                    new AlertDialog.Builder(this)
+                                            .setTitle("Outlook Code: " + codeOut)
+                                            .setMessage(previewOut)
+                                            .setPositiveButton("OK", null)
+                                            .show();
+                                } else {
+                                    new AlertDialog.Builder(this)
+                                            .setTitle("Latest Inbox")
+                                            .setMessage(previewOut)
+                                            .setPositiveButton("OK", null)
+                                            .show();
+                                }
+                            });
+                        } catch (Exception e) {
+                            mainHandler.post(() -> showToast("Outlook Error: " + e.getMessage()));
+                        }
+                    });
                 })
                 .setNegativeButton("Back", null)
                 .show();
+    }
+
+    private String httpGet(String urlStr) throws Exception {
+        return httpGetAuth(urlStr, null);
+    }
+
+    private String httpGetAuth(String urlStr, String bearer) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(10000);
+        conn.setRequestProperty("Accept", "application/json");
+        if (bearer != null) conn.setRequestProperty("Authorization", "Bearer " + bearer);
+        return readStream(conn.getResponseCode() >= 400 ? conn.getErrorStream() : conn.getInputStream());
+    }
+
+    private String httpPostForm(String urlStr, String body) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setRequestMethod("POST");
+        conn.setDoOutput(true);
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(10000);
+        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+        try (OutputStream os = conn.getOutputStream()) {
+            os.write(body.getBytes(StandardCharsets.UTF_8));
+        }
+        return readStream(conn.getResponseCode() >= 400 ? conn.getErrorStream() : conn.getInputStream());
+    }
+
+    private String readStream(InputStream is) throws Exception {
+        if (is == null) return "{}";
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+        }
+        return sb.toString();
     }
 
     private void showHelpDialog() {
@@ -633,6 +802,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         mainHandler.removeCallbacksAndMessages(null);
+        networkExecutor.shutdownNow();
         if (webView != null) {
             webView.destroy();
         }

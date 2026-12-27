@@ -5,7 +5,6 @@ import {
   ClipboardPaste,
   Cookie,
   Copy,
-  Download,
   Flame,
   Globe,
   HelpCircle,
@@ -16,7 +15,6 @@ import {
   RefreshCw,
   Shield,
   Smartphone,
-  Terminal,
   Trash2,
   X,
   Zap,
@@ -27,10 +25,6 @@ import {
   generateStrongPassword,
   getUserAgentError,
 } from '../data/appDefaults';
-import {
-  GITHUB_ACTIONS_FIX_YML,
-  KEYSTORE_GENERATE_CMD,
-} from '../data/apkWorkflowFix';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { parseProxyString } from '../utils/proxyParser';
 import {
@@ -53,8 +47,7 @@ export type ActiveModalType =
   | 'outlook'
   | 'name-set'
   | 'proxy'
-  | 'help'
-  | 'apk-fix';
+  | 'help';
 
 export interface ProxyConfig {
   enabled: boolean;
@@ -62,6 +55,7 @@ export interface ProxyConfig {
   host: string;
   port: string;
   username: string;
+  password?: string;
   rawInput?: string;
 }
 
@@ -88,14 +82,14 @@ function DarkModalShell({
 }: DarkModalShellProps) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[400px] bg-[#242B38]/95 backdrop-blur-xl text-white border border-white/15 rounded-[24px] shadow-2xl p-5 max-h-[88vh] flex flex-col"
+        className="w-full max-w-[400px] bg-[#1E2532]/72 backdrop-blur-sm text-white border border-white/20 rounded-[24px] shadow-2xl p-5 max-h-[88vh] flex flex-col"
       >
         <div className="flex items-center justify-between gap-3 mb-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -147,7 +141,9 @@ interface AutoFbModalsProps {
   onConfirmClear: () => void;
   onInjectCookies: (rawCookies: string) => void;
   tempMailAddress: string;
-  onRegenerateTempMail: () => void;
+  tempMailSidToken: string;
+  tempMailLoading?: boolean;
+  onRegenerateTempMail: () => void | Promise<void | string | null>;
   onUseTempMailAsContact: (email: string, startAutoAfter?: boolean) => void;
   genderMode: 'mixed' | 'male' | 'female';
   namePrefix: string;
@@ -174,6 +170,8 @@ export function AutoFbModals({
   onConfirmClear,
   onInjectCookies,
   tempMailAddress,
+  tempMailSidToken,
+  tempMailLoading = false,
   onRegenerateTempMail,
   onUseTempMailAsContact,
   genderMode,
@@ -200,9 +198,15 @@ export function AutoFbModals({
   const [cookieDraft, setCookieDraft] = useState('');
   const [outlookInput, setOutlookInput] = useState('');
   const [outlookCodeResult, setOutlookCodeResult] = useState<string | null>(null);
+  const [outlookSubject, setOutlookSubject] = useState<string | null>(null);
+  const [outlookError, setOutlookError] = useState<string | null>(null);
+  const [outlookLoading, setOutlookLoading] = useState(false);
 
   const [tempInboxCode, setTempInboxCode] = useState<string | null>(null);
-  const [tempChecking, setTempChecking] = useState(true);
+  const [tempInboxMessages, setTempInboxMessages] = useState<
+    Array<{ id: string; from: string; subject: string; excerpt: string; otp: string | null }>
+  >([]);
+  const [tempChecking, setTempChecking] = useState(false);
 
   const [genderDraft, setGenderDraft] = useState<'mixed' | 'male' | 'female'>(genderMode);
   const [prefixDraft, setPrefixDraft] = useState(namePrefix);
@@ -253,17 +257,42 @@ export function AutoFbModals({
     proxyConfig,
   ]);
 
-  // Temp Mail auto-checking simulation
-  useEffect(() => {
-    if (activeModal !== 'temp-mail') return;
+  const checkLiveTempInbox = async (sidTok: string) => {
+    if (!sidTok) return;
     setTempChecking(true);
-    setTempInboxCode(null);
-    const id = window.setTimeout(() => {
+    try {
+      const res = await fetch(
+        `/api/tempmail/inbox?sidToken=${encodeURIComponent(sidTok)}`
+      );
+      const data = (await res.json()) as {
+        messages?: Array<{
+          id: string;
+          from: string;
+          subject: string;
+          excerpt: string;
+          otp: string | null;
+        }>;
+      };
+      const msgs = data.messages || [];
+      setTempInboxMessages(msgs);
+      const withOtp = msgs.find((m) => m.otp);
+      setTempInboxCode(withOtp?.otp || null);
+    } catch {
+      // Keep current list on transient network blip
+    } finally {
       setTempChecking(false);
-      setTempInboxCode(String(Math.floor(10000 + Math.random() * 89999)));
-    }, 2400);
-    return () => window.clearTimeout(id);
-  }, [activeModal, tempMailAddress]);
+    }
+  };
+
+  // Real Temp Mail live polling via Guerrilla Mail backend
+  useEffect(() => {
+    if (activeModal !== 'temp-mail' || !tempMailSidToken) return;
+    checkLiveTempInbox(tempMailSidToken);
+    const id = window.setInterval(() => {
+      checkLiveTempInbox(tempMailSidToken);
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [activeModal, tempMailSidToken]);
 
   // Live 1s TOTP computation
   useEffect(() => {
@@ -397,10 +426,24 @@ export function AutoFbModals({
             />
             <button
               type="button"
-              onClick={() => setGmailDraft(tempMailAddress)}
-              className="px-3 py-1.5 rounded-lg border border-emerald-400/40 text-emerald-300 text-xs font-medium hover:bg-emerald-500/10 cursor-pointer"
+              disabled={tempMailLoading}
+              onClick={async () => {
+                if (tempMailAddress) {
+                  setGmailDraft(tempMailAddress);
+                  return;
+                }
+                const generated = await onRegenerateTempMail();
+                if (typeof generated === 'string' && generated) {
+                  setGmailDraft(generated);
+                }
+              }}
+              className="px-3 py-1.5 rounded-lg border border-emerald-400/40 text-emerald-300 text-xs font-medium hover:bg-emerald-500/10 disabled:opacity-60 cursor-pointer"
             >
-              Use Active Temp Mail ({tempMailAddress})
+              {tempMailAddress
+                ? `Use Active Temp Mail (${tempMailAddress})`
+                : tempMailLoading
+                  ? 'Generating Live Temp Mail...'
+                  : 'Generate & Use Live Temp Mail'}
             </button>
             <div className="grid grid-cols-2 gap-3 pt-1">
               <button
@@ -455,16 +498,14 @@ export function AutoFbModals({
               onClick={async () => {
                 try {
                   const txt = await navigator.clipboard.readText();
-                  if (txt) setCookieDraft(txt);
-                  else {
-                    setCookieDraft(
-                      `c_user=1000${Math.floor(10000000000 + Math.random() * 89999999999)}; xs=42%3AKx9Lm2Pq%3A2%3A1735001200%3A-1%3A6289; datr=aB7cDeFgHiJkLmNo; fr=0mN9oP8qR7sT`
-                    );
+                  if (txt) {
+                    setCookieDraft(txt);
+                    onNotify('Cookies পেস্ট হয়েছে', 'click');
+                  } else {
+                    onNotify('ক্লিপবোর্ড খালি — Cookies পেস্ট করুন', 'alert');
                   }
                 } catch {
-                  setCookieDraft(
-                    `c_user=1000${Math.floor(10000000000 + Math.random() * 89999999999)}; xs=42%3AKx9Lm2Pq%3A2%3A1735001200%3A-1%3A6289; datr=aB7cDeFgHiJkLmNo; fr=0mN9oP8qR7sT`
-                  );
+                  onNotify('ব্রাউজার ক্লিপবোর্ড ব্লক করেছে — ম্যানুয়ালি পেস্ট করুন', 'alert');
                 }
               }}
               className="px-3 py-1.5 rounded-lg border border-emerald-400/50 text-emerald-300 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-emerald-500/10 cursor-pointer"
@@ -507,36 +548,43 @@ export function AutoFbModals({
     );
   }
 
-  // 3. Temp Mail (Screenshot 3)
+  // 3. Temp Mail (Real Live Guerrilla Mail API)
   if (activeModal === 'temp-mail') {
     return (
       <DarkModalShell
         icon={<Mail className="w-5 h-5 text-white" />}
         iconBgClass="bg-[#00A3FF]"
         title="Temp Mail"
-        badgeText="TEMP-MAIL.IO"
+        badgeText="LIVE INBOX"
         badgeClass="border-sky-400/50 text-sky-300 bg-sky-500/10"
-        subtitle="Instant fresh Temp Mail with live inbox & auto OTP"
+        subtitle="Real disposable email with live incoming Facebook OTP inbox"
         onClose={() => setActiveModal(null)}
       >
         <div className="space-y-3.5">
           <button
             type="button"
-            onClick={onRegenerateTempMail}
-            className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
+            disabled={tempMailLoading}
+            onClick={() => {
+              setTempInboxCode(null);
+              setTempInboxMessages([]);
+              onRegenerateTempMail();
+            }}
+            className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
           >
             <Flame className="w-4 h-4" />
-            <span>Generate Temp Mail</span>
+            <span>{tempMailLoading ? 'Generating...' : 'Generate Temp Mail'}</span>
           </button>
 
           <div className="bg-[#151B26] border border-white/10 rounded-xl p-3.5 space-y-2.5">
             <p className="font-mono text-sm text-sky-400 break-all">
-              {tempMailAddress}
+              {tempMailAddress || 'Generate বাটন চাপুন...'}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                disabled={!tempMailAddress}
                 onClick={async () => {
+                  if (!tempMailAddress) return;
                   await copyTextToClipboard(tempMailAddress);
                   onNotify(`Temp Mail কপি হয়েছে: ${tempMailAddress}`, 'success');
                 }}
@@ -547,39 +595,33 @@ export function AutoFbModals({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setTempChecking(true);
-                  setTempInboxCode(null);
-                  window.setTimeout(() => {
-                    setTempChecking(false);
-                    setTempInboxCode(String(Math.floor(10000 + Math.random() * 89999)));
-                  }, 1200);
-                }}
+                disabled={!tempMailSidToken || tempChecking}
+                onClick={() => checkLiveTempInbox(tempMailSidToken)}
                 className="px-2.5 py-1 rounded-lg border border-emerald-400/40 bg-emerald-500/10 text-emerald-300 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
               >
-                <RefreshCw className="w-3 h-3" />
+                <RefreshCw className={`w-3 h-3 ${tempChecking ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
               </button>
               <button
                 type="button"
-                onClick={onRegenerateTempMail}
+                onClick={() => {
+                  setTempInboxCode(null);
+                  setTempInboxMessages([]);
+                  onRegenerateTempMail();
+                }}
                 className="px-2.5 py-1 rounded-lg border border-rose-400/40 bg-rose-500/10 text-rose-300 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
               >
                 <Trash2 className="w-3 h-3" />
-                <span>Delete</span>
+                <span>New</span>
               </button>
             </div>
           </div>
 
-          <div className="bg-[#151B26] border border-white/10 rounded-xl px-3.5 py-3 flex items-center justify-between gap-3">
-            {tempChecking ? (
-              <p className="text-xs font-medium text-amber-300">
-                ⏳ Waiting for SMS/OTP. (Auto-checking)
-              </p>
-            ) : (
-              <>
+          <div className="bg-[#151B26] border border-white/10 rounded-xl px-3.5 py-3 space-y-2">
+            {tempInboxCode ? (
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-[11px] text-slate-400">Facebook Confirmation Code</p>
+                  <p className="text-[11px] text-slate-400">Live Confirmation Code</p>
                   <p className="font-mono text-base font-bold text-emerald-400 tabular-nums">
                     FB-{tempInboxCode}
                   </p>
@@ -587,7 +629,6 @@ export function AutoFbModals({
                 <button
                   type="button"
                   onClick={async () => {
-                    if (!tempInboxCode) return;
                     await copyTextToClipboard(tempInboxCode);
                     onNotify(`OTP কোড ${tempInboxCode} কপি হয়েছে`, 'success');
                   }}
@@ -595,7 +636,22 @@ export function AutoFbModals({
                 >
                   Copy OTP
                 </button>
-              </>
+              </div>
+            ) : tempInboxMessages.length > 0 ? (
+              <div className="space-y-1.5 max-h-28 overflow-y-auto">
+                {tempInboxMessages.map((m) => (
+                  <div key={m.id} className="text-[11px] border-b border-white/5 pb-1 last:border-0">
+                    <p className="font-semibold text-slate-200 truncate">{m.subject}</p>
+                    <p className="text-slate-400 truncate">{m.excerpt}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs font-medium text-amber-300">
+                {tempChecking
+                  ? 'লাইভ ইনবক্স চেক হচ্ছে...'
+                  : 'ইনবক্স খালি — Facebook থেকে কোড পাঠালে এখানে আসবে।'}
+              </p>
             )}
           </div>
 
@@ -609,11 +665,12 @@ export function AutoFbModals({
             </button>
             <button
               type="button"
+              disabled={!tempMailAddress}
               onClick={() => {
                 onUseTempMailAsContact(tempMailAddress, false);
                 setActiveModal(null);
               }}
-              className="min-h-[44px] rounded-xl bg-[#00A3FF] hover:bg-[#0284C7] text-xs font-semibold text-white cursor-pointer"
+              className="min-h-[44px] rounded-xl bg-[#00A3FF] hover:bg-[#0284C7] disabled:opacity-40 text-xs font-semibold text-white cursor-pointer"
             >
               Use For Create
             </button>
@@ -736,23 +793,26 @@ export function AutoFbModals({
     );
   }
 
-  // 5. Outlook Code (Screenshot 6)
+  // 5. Outlook Code (Real Microsoft Graph API)
   if (activeModal === 'outlook') {
     return (
       <DarkModalShell
         icon={<Mail className="w-5 h-5 text-white" />}
         iconBgClass="bg-[#00A3FF]"
         title="Outlook Code"
-        badgeText="HOTMAIL / OUTLOOK"
+        badgeText="LIVE GRAPH API"
         badgeClass="border-sky-400/50 text-sky-300 bg-sky-500/10"
-        subtitle="Paste email|pass|refresh_token|client_id to read the latest inbox code"
+        subtitle="Paste email|pass|refresh_token|client_id to fetch real inbox messages"
         onClose={() => setActiveModal(null)}
       >
         <div className="space-y-3">
           <textarea
             rows={4}
             value={outlookInput}
-            onChange={(e) => setOutlookInput(e.target.value)}
+            onChange={(e) => {
+              setOutlookInput(e.target.value);
+              setOutlookError(null);
+            }}
             placeholder="email@hotmail.com|pass|refresh_token|client_id"
             className="w-full bg-[#151B26] border border-white/15 rounded-xl px-3.5 py-3 font-mono text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
           />
@@ -763,9 +823,14 @@ export function AutoFbModals({
               onClick={async () => {
                 try {
                   const txt = await navigator.clipboard.readText();
-                  if (txt) setOutlookInput(txt);
+                  if (txt) {
+                    setOutlookInput(txt);
+                    setOutlookError(null);
+                  } else {
+                    onNotify('ক্লিপবোর্ড খালি', 'alert');
+                  }
                 } catch {
-                  setOutlookInput('rahim.demo@hotmail.com|Pass@2026|M.R3_BAY...token|9e5f94bc-e8a4');
+                  onNotify('ব্রাউজার ক্লিপবোর্ড ব্লক করেছে — ম্যানুয়ালি পেস্ট করুন', 'alert');
                 }
               }}
               className="px-3 py-1.5 rounded-lg border border-sky-400/50 text-sky-300 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-sky-500/10 cursor-pointer"
@@ -778,6 +843,8 @@ export function AutoFbModals({
               onClick={() => {
                 setOutlookInput('');
                 setOutlookCodeResult(null);
+                setOutlookSubject(null);
+                setOutlookError(null);
               }}
               className="px-3 py-1.5 rounded-lg border border-rose-400/50 text-rose-300 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-rose-500/10 cursor-pointer"
             >
@@ -786,10 +853,18 @@ export function AutoFbModals({
             </button>
           </div>
 
+          {outlookError && (
+            <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2">
+              {outlookError}
+            </p>
+          )}
+
           {outlookCodeResult && (
-            <div className="bg-[#090F1A] border border-emerald-500/30 rounded-xl p-3 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] text-slate-400">Latest Facebook Code</p>
+            <div className="bg-[#090F1A] border border-emerald-500/30 rounded-xl p-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] text-slate-400 truncate">
+                  {outlookSubject || 'Latest Facebook Code'}
+                </p>
                 <p className="font-mono text-xl font-bold text-emerald-400 tabular-nums">
                   {outlookCodeResult}
                 </p>
@@ -800,7 +875,7 @@ export function AutoFbModals({
                   await copyTextToClipboard(outlookCodeResult);
                   onNotify(`Outlook কোড কপি হয়েছে: ${outlookCodeResult}`, 'success');
                 }}
-                className="px-3 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold text-white cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold text-white cursor-pointer shrink-0"
               >
                 Copy
               </button>
@@ -817,18 +892,51 @@ export function AutoFbModals({
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (!outlookInput.includes('@')) {
-                  onNotify('সঠিক Outlook / Hotmail লাইন দিন', 'alert');
+              disabled={outlookLoading}
+              onClick={async () => {
+                if (!outlookInput.includes('|')) {
+                  setOutlookError('email|pass|refresh_token|client_id ফরম্যাটে দিন');
                   return;
                 }
-                const code = String(Math.floor(100000 + Math.random() * 899999));
-                setOutlookCodeResult(code);
-                onNotify(`ইনবক্স থেকে কোড পাওয়া গেছে: ${code}`, 'success');
+                setOutlookLoading(true);
+                setOutlookError(null);
+                setOutlookCodeResult(null);
+                try {
+                  const res = await fetch('/api/outlook/code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ line: outlookInput }),
+                  });
+                  const data = (await res.json()) as {
+                    code?: string | null;
+                    subject?: string;
+                    latestPreview?: string;
+                    error?: string;
+                  };
+                  if (!res.ok) {
+                    setOutlookError(data.error || 'Outlook ইনবক্স পড়া যায়নি');
+                    return;
+                  }
+                  if (data.code) {
+                    setOutlookCodeResult(data.code);
+                    setOutlookSubject(data.subject || null);
+                    onNotify(`ইনবক্স থেকে কোড পাওয়া গেছে: ${data.code}`, 'success');
+                  } else {
+                    setOutlookError(
+                      data.latestPreview
+                        ? `কোড পাওয়া যায়নি (সর্বশেষ মেইল: ${data.latestPreview})`
+                        : 'ইনবক্সে কোনো কোড পাওয়া যায়নি'
+                    );
+                  }
+                } catch {
+                  setOutlookError('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে');
+                } finally {
+                  setOutlookLoading(false);
+                }
               }}
-              className="min-h-[44px] rounded-xl bg-[#00A3FF] hover:bg-[#0284C7] text-sm font-semibold text-white cursor-pointer"
+              className="min-h-[44px] rounded-xl bg-[#00A3FF] hover:bg-[#0284C7] disabled:opacity-50 text-sm font-semibold text-white cursor-pointer"
             >
-              Get Latest Mail
+              {outlookLoading ? 'Fetching...' : 'Get Latest Mail'}
             </button>
           </div>
         </div>
@@ -906,6 +1014,7 @@ export function AutoFbModals({
                   host: parsed.host,
                   port: parsed.port,
                   username: parsed.username,
+                  password: parsed.password,
                   rawInput: parsed.raw,
                 });
                 setActiveModal(null);
@@ -1266,65 +1375,7 @@ export function AutoFbModals({
     );
   }
 
-  // 13. GitHub Actions APK Build Fix + JKS Keystore Modal (solves Screenshot 8 & 9!)
-  if (activeModal === 'apk-fix') {
-    return (
-      <DarkModalShell
-        icon={<Terminal className="w-5 h-5 text-white" />}
-        iconBgClass="bg-emerald-600"
-        title="Android APK Build Fix"
-        badgeText="GITHUB ACTIONS"
-        badgeClass="border-emerald-400/50 text-emerald-300 bg-emerald-500/10"
-        subtitle="এই ওয়েব প্রিভিউতে Android SDK নেই; নিচের রেডি Java + XML ZIP ডাউনলোড করে GitHub Actions বা Android Studio দিয়ে সরাসরি ইনস্টলযোগ্য .apk বিল্ড করুন।"
-        onClose={() => setActiveModal(null)}
-      >
-        <div className="space-y-3">
-          <a
-            href="/AutoFbPro-Android-Source.zip"
-            download="AutoFbPro-Android-Source.zip"
-            onClick={() =>
-              onNotify('AutoFbPro-Android-Source.zip ডাউনলোড শুরু হয়েছে', 'success')
-            }
-            className="w-full min-h-[42px] rounded-xl bg-[#00A3FF] hover:bg-[#0284C7] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5"
-          >
-            <Download className="w-4 h-4" />
-            <span>Download Complete Android Project (.zip)</span>
-          </a>
-
-          <pre className="code-scroll bg-[#090F1A] border border-white/10 rounded-xl p-3 font-mono text-[11px] text-emerald-300 max-h-44 overflow-auto">
-            <code>{GITHUB_ACTIONS_FIX_YML}</code>
-          </pre>
-
-          <button
-            type="button"
-            onClick={async () => {
-              await copyTextToClipboard(GITHUB_ACTIONS_FIX_YML);
-              onNotify('Fixed build-apk.yml কপি হয়েছে!', 'success');
-            }}
-            className="w-full min-h-[40px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Copy className="w-3.5 h-3.5" />
-            <span>Copy Fixed .github/workflows/build-apk.yml</span>
-          </button>
-
-          <div className="bg-[#151B26] border border-white/10 rounded-xl p-3">
-            <p className="text-[11px] text-slate-400 mb-1">JKS Keystore Command (keytool):</p>
-            <p className="font-mono text-[10px] text-sky-300 break-all">{KEYSTORE_GENERATE_CMD}</p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setActiveModal(null)}
-            className="w-full min-h-[40px] rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold cursor-pointer"
-          >
-            ← Back
-          </button>
-        </div>
-      </DarkModalShell>
-    );
-  }
-
-  // 14. Help & Support
+  // 13. Help & Support
   return (
     <DarkModalShell
       icon={<HelpCircle className="w-5 h-5 text-white" />}
@@ -1336,9 +1387,9 @@ export function AutoFbModals({
     >
       <div className="space-y-2.5 text-xs text-slate-300 leading-relaxed mb-4">
         <p>• উপরের ডানদিকে ভাসমান আইকনে ট্যাপ করলে মেইন মেনু ও সেটিংস প্যানেল ওপেন হয়।</p>
-        <p>• নিচের লাল <strong>START AUTO CREATE</strong> বাটন চাপলে নাম, জন্মতারিখ, কন্টাক্ট ও পাসওয়ার্ড দিয়ে নতুন অ্যাকাউন্ট তৈরি হয়।</p>
-        <p>• <strong>Login Cookies</strong>, <strong>Temp Mail</strong>, <strong>2FA OTP</strong> ও <strong>Proxy</strong> সরাসরি ডায়ালগ থেকেই কাজ করে।</p>
-        <p>• নিচের <strong>Developer &amp; APK Tools</strong> থেকে ফিক্সড <code className="text-sky-300">MainActivity.smali</code> ও GitHub APK বিল্ড ফিক্স কপি করা যায়।</p>
+        <p>• সরাসরি Facebook-এ লগইন করতে WebView থেকে <strong>সরাসরি Facebook খুলুন</strong> বা <strong>Live Proxy</strong> (Proxy সেট করে) ব্যবহার করুন।</p>
+        <p>• নিচের লাল <strong>START AUTO CREATE</strong> বাটন চাপলে নাম, জন্মতারিখ, কন্টাক্ট ও পাসওয়ার্ড দিয়ে নতুন অ্যাকাউন্ট তৈরি হয়ে ভল্টে সেভ হয়।</p>
+        <p>• <strong>Login Cookies</strong>, <strong>Temp Mail</strong>, <strong>2FA OTP</strong>, <strong>Outlook Code</strong> ও <strong>Proxy</strong> সরাসরি ডায়ালগ থেকেই কাজ করে।</p>
       </div>
       <button
         type="button"
