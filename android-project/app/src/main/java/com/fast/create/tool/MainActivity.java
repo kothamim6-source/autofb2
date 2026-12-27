@@ -13,9 +13,13 @@ import android.os.Looper;
 import android.text.InputType;
 import android.view.View;
 import android.webkit.CookieManager;
+import android.webkit.HttpAuthHandler;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.activity.OnBackPressedCallback;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -49,7 +53,7 @@ import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
     private static final String PREFS_NAME = "AgentPrefs";
-    private static final String TARGET_URL = "https://limited.facebook.com";
+    private static final String TARGET_URL = "https://m.facebook.com/";
 
     private WebView webView;
     private CookieManager cookieManager;
@@ -78,6 +82,8 @@ public class MainActivity extends AppCompatActivity {
     private String namePrefix = "";
     private String tempMailSid = "";
     private String tempMailAddr = "";
+    private String proxyAuthUser = "";
+    private String proxyAuthPass = "";
     private Button btnDesktop;
 
     private static final String[] MALE_FIRST = {
@@ -128,8 +134,44 @@ public class MainActivity extends AppCompatActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setUserAgentString(userAgents.get(0));
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                String scheme = uri.getScheme();
+                if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                    return false;
+                }
+                return true;
+            }
+
+            @Override
+            public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler, String host, String realm) {
+                if (!proxyAuthUser.isEmpty()) {
+                    handler.proceed(proxyAuthUser, proxyAuthPass);
+                } else {
+                    super.onReceivedHttpAuthRequest(view, handler, host, realm);
+                }
+            }
+        });
         webView.loadUrl(TARGET_URL);
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (menuCard != null && menuCard.getVisibility() == View.VISIBLE) {
+                    menuCard.setVisibility(View.GONE);
+                    return;
+                }
+                if (webView != null && webView.canGoBack()) {
+                    webView.goBack();
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
 
         wireButtons();
     }
@@ -346,6 +388,8 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
                     String proxyUrl = parts[0].trim() + ":" + parts[1].trim();
+                    proxyAuthUser = parts.length >= 3 ? parts[2].trim() : "";
+                    proxyAuthPass = parts.length >= 4 ? parts[3].trim() : "";
                     if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
                         ProxyConfig cfg = new ProxyConfig.Builder().addProxyRule(proxyUrl).build();
                         ProxyController.getInstance().setProxyOverride(cfg, mainHandler::post, () -> {
@@ -362,6 +406,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void clearProxy() {
+        proxyAuthUser = "";
+        proxyAuthPass = "";
         if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
             ProxyController.getInstance().clearProxyOverride(mainHandler::post, () -> {
                 proxyHudBar.setVisibility(View.GONE);
@@ -783,19 +829,6 @@ public class MainActivity extends AppCompatActivity {
                     addAgent(nArr[i].trim(), uArr[i].trim());
                 }
             }
-        }
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (menuCard != null && menuCard.getVisibility() == View.VISIBLE) {
-            menuCard.setVisibility(View.GONE);
-            return;
-        }
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
         }
     }
 
