@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -301,13 +302,62 @@ public class MainActivity extends AppCompatActivity {
         showToast("Auto Create Filled: " + first + " " + last);
     }
 
-    private void showNumberDialog(boolean startAfterSave) {
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private AlertDialog.Builder newGlassDialog() {
+        return new AlertDialog.Builder(this, R.style.Theme_AutoFbPro_Dialog);
+    }
+
+    private void showGlassDialog(AlertDialog.Builder builder) {
+        AlertDialog dialog = builder.create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(R.drawable.dialog_glass_bg);
+            dialog.getWindow().setDimAmount(0.35f);
+        }
+        dialog.show();
+    }
+
+    private EditText createStyledInput(String hint, String value, boolean multiline) {
         EditText input = new EditText(this);
-        input.setHint("Number or Email...");
-        input.setText(savedNumber);
-        new AlertDialog.Builder(this)
+        input.setHint(hint);
+        if (value != null && !value.isEmpty()) {
+            input.setText(value);
+        }
+        input.setTextColor(0xFFFFFFFF);
+        input.setHintTextColor(0xFF94A3B8);
+        input.setTextSize(14f);
+        input.setBackgroundResource(R.drawable.input_dark_bg);
+        input.setPadding(dp(14), dp(12), dp(14), dp(12));
+        if (multiline) {
+            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            input.setMinLines(2);
+            input.setMaxLines(4);
+        }
+        return input;
+    }
+
+    private LinearLayout wrapDialogView(View child) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(12), dp(20), dp(4));
+        box.addView(child);
+        return box;
+    }
+
+    private void styleRadioButton(RadioButton rb) {
+        rb.setTextColor(0xFFF8FAFC);
+        rb.setTextSize(14f);
+        rb.setButtonTintList(ColorStateList.valueOf(0xFF38BDF8));
+        rb.setPadding(dp(8), dp(8), dp(8), dp(8));
+    }
+
+    private void showNumberDialog(boolean startAfterSave) {
+        EditText input = createStyledInput("Number or Email...", savedNumber, false);
+        showGlassDialog(newGlassDialog()
                 .setTitle("Contact Set")
-                .setView(input)
+                .setView(wrapDialogView(input))
                 .setPositiveButton("Save", (d, w) -> {
                     savedNumber = input.getText().toString().trim();
                     prefs.edit().putString("saved_number", savedNumber).apply();
@@ -316,33 +366,27 @@ public class MainActivity extends AppCompatActivity {
                         performAutoCretAutomation();
                     }
                 })
-                .setNegativeButton("Cancel", null)
-                .show();
+                .setNegativeButton("Cancel", null));
     }
 
     private void showPasswordDialog() {
-        EditText input = new EditText(this);
-        input.setHint("Password...");
-        input.setText(savedPassword);
-        new AlertDialog.Builder(this)
+        EditText input = createStyledInput("Password...", savedPassword, false);
+        showGlassDialog(newGlassDialog()
                 .setTitle("Password Set")
-                .setView(input)
+                .setView(wrapDialogView(input))
                 .setPositiveButton("Save", (d, w) -> {
                     savedPassword = input.getText().toString().trim();
                     prefs.edit().putString("saved_password", savedPassword).apply();
                     showToast("Saved Password");
                 })
-                .setNegativeButton("Cancel", null)
-                .show();
+                .setNegativeButton("Cancel", null));
     }
 
     private void showOtpDialog() {
-        EditText input = new EditText(this);
-        input.setHint("32-char Base32 Secret Key...");
-        input.setText(saved2faSecret);
-        new AlertDialog.Builder(this)
+        EditText input = createStyledInput("32-char Base32 Secret Key...", saved2faSecret, false);
+        showGlassDialog(newGlassDialog()
                 .setTitle("2FA Authenticator")
-                .setView(input)
+                .setView(wrapDialogView(input))
                 .setPositiveButton("Generate & Copy", (d, w) -> {
                     String raw = input.getText().toString().trim();
                     saved2faSecret = raw;
@@ -354,17 +398,14 @@ public class MainActivity extends AppCompatActivity {
                         showToast("Invalid 2FA Secret: " + e.getMessage());
                     }
                 })
-                .setNegativeButton("Back", null)
-                .show();
+                .setNegativeButton("Back", null));
     }
 
     private void showLoginCookiesDialog() {
-        EditText input = new EditText(this);
-        input.setHint("c_user=1000...; xs=...; datr=...");
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        new AlertDialog.Builder(this)
+        EditText input = createStyledInput("c_user=1000...; xs=...; datr=...", null, true);
+        showGlassDialog(newGlassDialog()
                 .setTitle("Login Cookies")
-                .setView(input)
+                .setView(wrapDialogView(input))
                 .setPositiveButton("Login Now", (d, w) -> {
                     String raw = input.getText().toString().trim();
                     if (!raw.isEmpty()) {
@@ -376,16 +417,14 @@ public class MainActivity extends AppCompatActivity {
                         showToast("Cookies Applied");
                     }
                 })
-                .setNegativeButton("Back", null)
-                .show();
+                .setNegativeButton("Back", null));
     }
 
     private void showProxyDialog() {
-        EditText input = new EditText(this);
-        input.setHint("host:port or host:port:user:pass");
-        new AlertDialog.Builder(this)
+        EditText input = createStyledInput("host:port or host:port:user:pass", null, false);
+        showGlassDialog(newGlassDialog()
                 .setTitle("App Proxy")
-                .setView(input)
+                .setView(wrapDialogView(input))
                 .setPositiveButton("Connect", (d, w) -> {
                     String raw = input.getText().toString().trim();
                     String[] parts = raw.split("[:|]");
@@ -407,8 +446,7 @@ public class MainActivity extends AppCompatActivity {
                         showToast("Proxy override unsupported on this WebView");
                     }
                 })
-                .setNegativeButton("Back", null)
-                .show();
+                .setNegativeButton("Back", null));
     }
 
     private void clearProxy() {
@@ -426,18 +464,19 @@ public class MainActivity extends AppCompatActivity {
 
     private void showAgentDialog() {
         RadioGroup rg = new RadioGroup(this);
-        rg.setPadding(32, 16, 32, 16);
+        rg.setPadding(dp(20), dp(10), dp(20), dp(10));
         for (int i = 0; i < deviceNames.size(); i++) {
             RadioButton rb = new RadioButton(this);
             rb.setText(deviceNames.get(i));
             rb.setId(i);
+            styleRadioButton(rb);
             rg.addView(rb);
         }
         rg.check(selectedAgentIndex);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(rg);
 
-        new AlertDialog.Builder(this)
+        showGlassDialog(newGlassDialog()
                 .setTitle("Device Profiles")
                 .setView(scroll)
                 .setPositiveButton("Apply", (d, w) -> {
@@ -450,24 +489,25 @@ public class MainActivity extends AppCompatActivity {
                     }
                 })
                 .setNeutralButton("Custom UA", (d, w) -> showAddCustomAgentDialog())
-                .setNegativeButton("Back", null)
-                .show();
+                .setNegativeButton("Back", null));
     }
 
     private void showAddCustomAgentDialog() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(40, 20, 40, 10);
+        layout.setPadding(dp(20), dp(12), dp(20), dp(4));
 
-        EditText nameEt = new EditText(this);
-        nameEt.setHint("Device Name (e.g. Pixel 8 FB)");
-        EditText uaEt = new EditText(this);
-        uaEt.setHint("Mozilla/5.0 (...) AppleWebKit/537.36 ...");
+        EditText nameEt = createStyledInput("Device Name (e.g. Pixel 8 FB)", null, false);
+        EditText uaEt = createStyledInput("Mozilla/5.0 (...) AppleWebKit/537.36 ...", null, true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        uaEt.setLayoutParams(lp);
 
         layout.addView(nameEt);
         layout.addView(uaEt);
 
-        new AlertDialog.Builder(this)
+        showGlassDialog(newGlassDialog()
                 .setTitle("Add Custom Agent")
                 .setView(layout)
                 .setPositiveButton("Save Agent", (d, w) -> {
@@ -485,8 +525,7 @@ public class MainActivity extends AppCompatActivity {
                     webView.reload();
                     showToast("Saved Custom Agent: " + name);
                 })
-                .setNegativeButton("Back", null)
-                .show();
+                .setNegativeButton("Back", null));
     }
 
     private void saveCustomAgents() {
@@ -521,7 +560,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                     tempMailAddr = email;
                     tempMailSid = sid;
-                    new AlertDialog.Builder(this)
+                    showGlassDialog(newGlassDialog()
                             .setTitle("Temp Mail (Live)")
                             .setMessage("Address:\n" + email)
                             .setPositiveButton("Use & Copy", (d, w) -> {
@@ -530,8 +569,7 @@ public class MainActivity extends AppCompatActivity {
                                 copyToClipboard("Temp Mail", email);
                             })
                             .setNeutralButton("Check Inbox", (d, w) -> checkTempMailInbox())
-                            .setNegativeButton("Back", null)
-                            .show();
+                            .setNegativeButton("Back", null));
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> showToast("Temp Mail Error: " + e.getMessage()));
@@ -570,7 +608,7 @@ public class MainActivity extends AppCompatActivity {
                 final String otpFinal = foundOtp;
                 final String msgFinal = sb.toString().trim();
                 mainHandler.post(() -> {
-                    AlertDialog.Builder b = new AlertDialog.Builder(this)
+                    AlertDialog.Builder b = newGlassDialog()
                             .setTitle("Live Inbox")
                             .setMessage(msgFinal)
                             .setNeutralButton("Refresh", (d, w) -> checkTempMailInbox())
@@ -578,7 +616,7 @@ public class MainActivity extends AppCompatActivity {
                     if (otpFinal != null) {
                         b.setPositiveButton("Copy OTP (" + otpFinal + ")", (d, w) -> copyToClipboard("OTP", otpFinal));
                     }
-                    b.show();
+                    showGlassDialog(b);
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> showToast("Inbox Error: " + e.getMessage()));
@@ -589,7 +627,7 @@ public class MainActivity extends AppCompatActivity {
     private void showNameSetDialog() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(40, 20, 40, 10);
+        layout.setPadding(dp(20), dp(10), dp(20), dp(4));
 
         RadioGroup rg = new RadioGroup(this);
         String[] modes = {"mixed", "male", "female"};
@@ -598,18 +636,21 @@ public class MainActivity extends AppCompatActivity {
             RadioButton rb = new RadioButton(this);
             rb.setText(labels[i]);
             rb.setId(i);
+            styleRadioButton(rb);
             rg.addView(rb);
             if (modes[i].equals(genderMode)) rg.check(i);
         }
 
-        EditText prefixEt = new EditText(this);
-        prefixEt.setHint("Optional Prefix (e.g. Md)");
-        prefixEt.setText(namePrefix);
+        EditText prefixEt = createStyledInput("Optional Prefix (e.g. Md)", namePrefix, false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        prefixEt.setLayoutParams(lp);
 
         layout.addView(rg);
         layout.addView(prefixEt);
 
-        new AlertDialog.Builder(this)
+        showGlassDialog(newGlassDialog()
                 .setTitle("Name Set")
                 .setView(layout)
                 .setPositiveButton("Apply", (d, w) -> {
@@ -624,17 +665,14 @@ public class MainActivity extends AppCompatActivity {
                             .apply();
                     showToast("Name Set Updated");
                 })
-                .setNegativeButton("Back", null)
-                .show();
+                .setNegativeButton("Back", null));
     }
 
     private void showOutlookDialog() {
-        EditText input = new EditText(this);
-        input.setHint("email@hotmail.com|pass|refresh_token|client_id");
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        new AlertDialog.Builder(this)
+        EditText input = createStyledInput("email@hotmail.com|pass|refresh_token|client_id", null, true);
+        showGlassDialog(newGlassDialog()
                 .setTitle("Outlook Code")
-                .setView(input)
+                .setView(wrapDialogView(input))
                 .setPositiveButton("Get Latest Mail", (d, w) -> {
                     String line = input.getText().toString().trim();
                     String[] parts = line.split("\\|");
@@ -676,17 +714,15 @@ public class MainActivity extends AppCompatActivity {
                             mainHandler.post(() -> {
                                 if (codeOut != null) {
                                     copyToClipboard("Outlook Code", codeOut);
-                                    new AlertDialog.Builder(this)
+                                    showGlassDialog(newGlassDialog()
                                             .setTitle("Outlook Code: " + codeOut)
                                             .setMessage(previewOut)
-                                            .setPositiveButton("OK", null)
-                                            .show();
+                                            .setPositiveButton("OK", null));
                                 } else {
-                                    new AlertDialog.Builder(this)
+                                    showGlassDialog(newGlassDialog()
                                             .setTitle("Latest Inbox")
                                             .setMessage(previewOut)
-                                            .setPositiveButton("OK", null)
-                                            .show();
+                                            .setPositiveButton("OK", null));
                                 }
                             });
                         } catch (Exception e) {
@@ -694,8 +730,7 @@ public class MainActivity extends AppCompatActivity {
                         }
                     });
                 })
-                .setNegativeButton("Back", null)
-                .show();
+                .setNegativeButton("Back", null));
     }
 
     private String httpGet(String urlStr) throws Exception {
@@ -735,13 +770,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showHelpDialog() {
-        new AlertDialog.Builder(this)
+        showGlassDialog(newGlassDialog()
                 .setTitle("Help & Support")
-                .setMessage("• Tap top-right Auto Fb floating button to open Menu & Settings.\n"
+                .setMessage("• Tap top-right 19-20Auto fb floating button to open Menu & Settings.\n"
                         + "• Tap START AUTO CREATE to auto-fill Facebook signup fields.\n"
                         + "• Use Login Cookies, Temp Mail, 2FA OTP & Proxy from Settings.")
-                .setPositiveButton("OK", null)
-                .show();
+                .setPositiveButton("OK", null));
     }
 
     private void toggleDesktopMode() {
@@ -761,7 +795,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showClearDialog() {
-        new AlertDialog.Builder(this)
+        showGlassDialog(newGlassDialog()
                 .setTitle("All Clear")
                 .setMessage("আপনি কি নিশ্চিত যে আপনি সমস্ত কুকিজ, ক্যাশে, নম্বর এবং পাসওয়ার্ড মুছে ফেলতে চান?")
                 .setPositiveButton("ALL CLEAR", (d, w) -> {
@@ -774,8 +808,7 @@ public class MainActivity extends AppCompatActivity {
                     webView.reload();
                     showToast("Cleared all data");
                 })
-                .setNegativeButton("Cancel", null)
-                .show();
+                .setNegativeButton("Cancel", null));
     }
 
     private String extractCookieField(String cookies, String key) {

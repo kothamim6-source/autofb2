@@ -4,5 +4,32 @@
         <item name="colorPrimary">@color/fb_blue</item>
         <item name="colorPrimaryVariant">#0F172A</item>
         <item name="android:statusBarColor">#0F172A</item>
+        <item name="alertDialogTheme">@style/Theme.AutoFbPro.Dialog</item>
+    </style>
+
+    <style name="Theme.AutoFbPro.Dialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
+        <item name="colorPrimary">#38BDF8</item>
+        <item name="colorSecondary">#38BDF8</item>
+        <item name="colorControlActivated">#38BDF8</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#CBD5E1</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.AutoFbPro.DialogButton.Positive</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.AutoFbPro.DialogButton.Neutral</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.AutoFbPro.DialogButton.Negative</item>
+    </style>
+
+    <style name="Widget.AutoFbPro.DialogButton.Positive" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">#38BDF8</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.AutoFbPro.DialogButton.Neutral" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">#FBBF24</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.AutoFbPro.DialogButton.Negative" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">#94A3B8</item>
     </style>
 </resources>
