@@ -1,18 +1,40 @@
 package com.fast.create.tool;
 
 import java.nio.ByteBuffer;
+import java.security.SecureRandom;
 import java.util.Locale;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 public final class TotpHelper {
     private static final String BASE32_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private TotpHelper() {}
 
     public static String sanitizeSecret(String raw) {
         if (raw == null) return "";
         return raw.toUpperCase(Locale.US).replaceAll("[=\\s-]+", "").trim();
+    }
+
+    public static String generateRandomSecret(int length) {
+        int len = Math.max(16, length);
+        StringBuilder sb = new StringBuilder(len);
+        for (int i = 0; i < len; i++) {
+            sb.append(BASE32_CHARS.charAt(SECURE_RANDOM.nextInt(BASE32_CHARS.length())));
+        }
+        return sb.toString();
+    }
+
+    public static int getRemainingSeconds() {
+        long sec = System.currentTimeMillis() / 1000L;
+        int rem = (int) (30L - (sec % 30L));
+        return rem <= 0 ? 30 : rem;
+    }
+
+    public static String formatSixDigits(String code) {
+        if (code == null || code.length() != 6) return "--- ---";
+        return code.substring(0, 3) + " " + code.substring(3, 6);
     }
 
     public static byte[] base32Decode(String input) {
