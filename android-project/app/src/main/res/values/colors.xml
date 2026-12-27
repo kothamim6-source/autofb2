@@ -4,4 +4,5 @@
     <color name="cta_red">#FF3B5C</color>
     <color name="glass_dark">#DC242B38</color>
     <color name="tile_dark">#E6161E2E</color>
+    <color name="launcher_bg">#0F172A</color>
 </resources>

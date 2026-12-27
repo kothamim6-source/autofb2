@@ -132,7 +132,13 @@ public class MainActivity extends AppCompatActivity {
         settings.setDatabaseEnabled(true);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
+        settings.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING);
+        settings.setTextZoom(100);
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         settings.setUserAgentString(userAgents.get(0));
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
@@ -204,7 +210,7 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btn_settings_back).setOnClickListener(v -> {
             settingsPanel.setVisibility(View.GONE);
             mainMenuPanel.setVisibility(View.VISIBLE);
-            tvMenuTitle.setText("Auto Fb PRO");
+            tvMenuTitle.setText("19-20Auto fb PRO");
         });
 
         findViewById(R.id.btn_start_auto_cta).setOnClickListener(v -> handleStartAuto());
@@ -796,6 +802,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadDefaultAgents() {
+        addAgent("Default Android", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
         addAgent("Update Msgnr-580", "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36 [FBAN/FB4A;FBAV/580.0.0.49.91]");
         addAgent("Update FB-580", "Mozilla/5.0 (Linux; Android 13; Pixel 7 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36 [FBAN/FB4A;FBAV/580.0.0.51.74]");
         addAgent("Update Lite-532", "Mozilla/5.0 (Linux; Android 12; SM-A525F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.0.0 Mobile Safari/537.36 [FBAN/FBLite;FBAV/532.0.0.0.62]");
@@ -807,7 +814,6 @@ public class MainActivity extends AppCompatActivity {
         addAgent("Samsung official", "Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
         addAgent("Windows-7 fb", "Mozilla/5.0 (Windows NT 6.1; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36");
         addAgent("Windows-10 fb", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-        addAgent("Default Android", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36");
         addAgent("Default Desktop", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
         defaultAgentCount = deviceNames.size();
     }

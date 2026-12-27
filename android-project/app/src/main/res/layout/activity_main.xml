@@ -1,27 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF">
+    android:background="#FFFFFF"
+    android:fitsSystemWindows="true">
 
-    <!-- Main Facebook WebView -->
+    <!-- Main Facebook WebView constrained strictly to safe screen bounds -->
     <WebView
         android:id="@+id/webview"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
     <!-- Active Proxy HUD Bar -->
     <LinearLayout
         android:id="@+id/proxy_hud_bar"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_margin="10dp"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="10dp"
         android:background="@drawable/proxy_hud_bg"
+        android:elevation="6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="12dp"
         android:paddingVertical="8dp"
-        android:visibility="gone">
+        android:visibility="gone"
+        app:layout_constraintEnd_toStartOf="@id/fab_stack"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
         <TextView
             android:id="@+id/proxy_hud_text"
@@ -35,39 +47,43 @@
             android:textSize="12sp"
             android:textStyle="bold" />
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/proxy_btn_off"
             android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:backgroundTint="#E11D48"
+            android:layout_height="30dp"
+            android:background="@drawable/btn_cta_red"
             android:minWidth="0dp"
-            android:paddingHorizontal="10dp"
+            android:minHeight="0dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="0dp"
             android:text="OFF"
             android:textColor="#FFFFFF"
-            android:textSize="11sp" />
+            android:textSize="11sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <!-- Top-Right Floating Orb + Telegram Support -->
     <LinearLayout
+        android:id="@+id/fab_stack"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="12dp"
         android:layout_marginEnd="12dp"
+        android:elevation="8dp"
         android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
-        <androidx.appcompat.widget.AppCompatButton
+        <ImageButton
             android:id="@+id/fab_menu_btn"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="@drawable/fab_circle_fb"
-            android:padding="0dp"
-            android:text="FB"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:contentDescription="19-20Auto fb Menu"
+            android:padding="2dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_launcher" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/fab_telegram_btn"
@@ -75,6 +91,8 @@
             android:layout_height="42dp"
             android:layout_marginTop="8dp"
             android:background="@drawable/fab_circle_tg"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
             android:padding="0dp"
             android:text="TG"
             android:textAllCaps="false"
@@ -83,18 +101,29 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Translucent Floating Menu Card -->
+    <!-- Responsive Translucent Floating Menu Card -->
     <ScrollView
         android:id="@+id/menu_card"
-        android:layout_width="270dp"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="14dp"
-        android:layout_marginEnd="68dp"
-        android:layout_marginBottom="80dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="12dp"
         android:background="@drawable/glass_card_bg"
+        android:elevation="8dp"
+        android:fillViewport="true"
         android:padding="14dp"
-        android:visibility="gone">
+        android:visibility="gone"
+        app:layout_constrainedHeight="true"
+        app:layout_constrainedWidth="true"
+        app:layout_constraintBottom_toTopOf="@id/btn_start_auto_cta"
+        app:layout_constraintEnd_toStartOf="@id/fab_stack"
+        app:layout_constraintHorizontal_bias="1.0"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="0.0"
+        app:layout_constraintWidth_max="276dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -113,17 +142,18 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Auto Fb PRO"
+                    android:text="19-20Auto fb PRO"
                     android:textColor="#FFFFFF"
-                    android:textSize="15sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_menu_close"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
                     android:background="@drawable/btn_tile_dark"
                     android:minWidth="0dp"
+                    android:minHeight="0dp"
                     android:padding="0dp"
                     android:text="×"
                     android:textColor="#FFFFFF"
@@ -140,12 +170,15 @@
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_autocret"
                     android:layout_width="match_parent"
-                    android:layout_height="42dp"
+                    android:layout_height="40dp"
                     android:layout_marginBottom="8dp"
                     android:background="@drawable/btn_cta_red"
+                    android:minHeight="0dp"
+                    android:paddingVertical="0dp"
                     android:text="⚡ Auto Create"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFF"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -155,10 +188,12 @@
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btn_uid"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="38dp"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
                         android:background="@drawable/btn_tile_dark"
+                        android:minHeight="0dp"
+                        android:paddingVertical="0dp"
                         android:text="UID Copy"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
@@ -166,10 +201,12 @@
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btn_cookies"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="38dp"
                         android:layout_marginStart="4dp"
                         android:layout_weight="1"
                         android:background="@drawable/btn_tile_dark"
+                        android:minHeight="0dp"
+                        android:paddingVertical="0dp"
                         android:text="Cookies"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
@@ -184,10 +221,12 @@
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btn_2fa"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="38dp"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
                         android:background="@drawable/btn_tile_dark"
+                        android:minHeight="0dp"
+                        android:paddingVertical="0dp"
                         android:text="2FA Key"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
@@ -195,10 +234,12 @@
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btn_contact_set"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="38dp"
                         android:layout_marginStart="4dp"
                         android:layout_weight="1"
                         android:background="@drawable/btn_tile_dark"
+                        android:minHeight="0dp"
+                        android:paddingVertical="0dp"
                         android:text="Contact Set"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
@@ -213,10 +254,12 @@
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btn_pw"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="38dp"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
                         android:background="@drawable/btn_tile_dark"
+                        android:minHeight="0dp"
+                        android:paddingVertical="0dp"
                         android:text="Password"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
@@ -224,10 +267,12 @@
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btn_reload"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="38dp"
                         android:layout_marginStart="4dp"
                         android:layout_weight="1"
                         android:background="@drawable/btn_tile_dark"
+                        android:minHeight="0dp"
+                        android:paddingVertical="0dp"
                         android:text="Reload"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
@@ -237,9 +282,11 @@
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_open_settings"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="38dp"
                     android:layout_marginTop="8dp"
                     android:background="@drawable/btn_settings_gold"
+                    android:minHeight="0dp"
+                    android:paddingVertical="0dp"
                     android:text="⚙ Settings"
                     android:textAllCaps="false"
                     android:textColor="#FDE68A"
@@ -258,25 +305,27 @@
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_settings_back"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="32dp"
                     android:background="@android:color/transparent"
+                    android:minHeight="0dp"
+                    android:paddingVertical="0dp"
                     android:text="← Back to Menu"
                     android:textAllCaps="false"
                     android:textColor="#7DD3FC"
                     android:textSize="12sp" />
 
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_otp" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="4dp" android:background="@drawable/btn_tile_dark" android:text="2FA OTP" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_temp_mail" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:text="Temp Mail Generate" android:textAllCaps="false" android:textColor="#7DD3FC" android:textSize="12sp" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_name_set" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:text="Name Set" android:textAllCaps="false" android:textColor="#F0ABFC" android:textSize="12sp" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_login_cookies" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:text="Login Cookies" android:textAllCaps="false" android:textColor="#6EE7B7" android:textSize="12sp" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_outlook_code" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:text="Outlook Code" android:textAllCaps="false" android:textColor="#7DD3FC" android:textSize="12sp" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_proxy" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:text="Proxy" android:textAllCaps="false" android:textColor="#6EE7B7" android:textSize="12sp" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_pw_change" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:text="Password Change" android:textAllCaps="false" android:textColor="#FCD34D" android:textSize="12sp" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_contact_change" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:text="Contact Change" android:textAllCaps="false" android:textColor="#D8B4FE" android:textSize="12sp" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_agent" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:text="User Agent Profile" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_desktop" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:text="Desktop Mode (OFF)" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_help" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:text="Help &amp; Support" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" />
-                <Button android:id="@+id/btn_clear" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="8dp" android:backgroundTint="#4C1D24" android:text="All Clear &amp; Reset" android:textAllCaps="false" android:textColor="#FECDD3" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_otp" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="4dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="2FA OTP" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_temp_mail" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="Temp Mail Generate" android:textAllCaps="false" android:textColor="#7DD3FC" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_name_set" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="Name Set" android:textAllCaps="false" android:textColor="#F0ABFC" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_login_cookies" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="Login Cookies" android:textAllCaps="false" android:textColor="#6EE7B7" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_outlook_code" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="Outlook Code" android:textAllCaps="false" android:textColor="#7DD3FC" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_proxy" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="Proxy" android:textAllCaps="false" android:textColor="#6EE7B7" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_pw_change" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="Password Change" android:textAllCaps="false" android:textColor="#FCD34D" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_contact_change" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="Contact Change" android:textAllCaps="false" android:textColor="#D8B4FE" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_agent" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="User Agent Profile" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_desktop" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="Desktop Mode (OFF)" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_help" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="6dp" android:background="@drawable/btn_tile_dark" android:minHeight="0dp" android:paddingVertical="0dp" android:text="Help &amp; Support" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/btn_clear" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="8dp" android:background="@drawable/btn_cta_red" android:minHeight="0dp" android:paddingVertical="0dp" android:text="All Clear &amp; Reset" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
@@ -285,14 +334,19 @@
     <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/btn_start_auto_cta"
         android:layout_width="wrap_content"
-        android:layout_height="46dp"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="20dp"
+        android:layout_height="44dp"
+        android:layout_marginBottom="18dp"
         android:background="@drawable/btn_cta_red"
+        android:elevation="6dp"
+        android:minHeight="0dp"
         android:paddingHorizontal="24dp"
+        android:paddingVertical="0dp"
         android:text="⚡ START AUTO CREATE"
         android:textColor="#FFFFFF"
         android:textSize="13sp"
-        android:textStyle="bold" />
+        android:textStyle="bold"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
-</FrameLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>
