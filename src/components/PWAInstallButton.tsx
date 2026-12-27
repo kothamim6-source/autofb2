@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   Check,
   Copy,
-  Download,
   Smartphone,
   WifiOff,
   X,
@@ -46,10 +45,11 @@ export function PWAInstallButton({ onNotify }: PWAInstallButtonProps) {
       <button
         type="button"
         onClick={handleClick}
-        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
-        <Smartphone className="w-3.5 h-3.5 text-emerald-700" />
-        <span>ফোনে ইনস্টল করুন</span>
+        <Smartphone className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+        <span className="sm:hidden">ইনস্টল</span>
+        <span className="hidden sm:inline">ফোনে ইনস্টল করুন</span>
       </button>
 
       {showGuideModal && (
@@ -136,22 +136,11 @@ export function PWAInstallButton({ onNotify }: PWAInstallButtonProps) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <a
-                href="/AutoFbPro-Android-Source.zip"
-                download="AutoFbPro-Android-Source.zip"
-                onClick={() =>
-                  onNotify?.('Android APK সোর্স ZIP ডাউনলোড হচ্ছে', 'success')
-                }
-                className="flex-1 min-h-[40px] px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Android APK প্রজেক্ট (.zip)</span>
-              </a>
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowGuideModal(false)}
-                className="min-h-[40px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
+                className="w-full min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
               >
                 বন্ধ করুন
               </button>
