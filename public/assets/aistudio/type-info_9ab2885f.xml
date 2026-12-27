@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<type id="0x06" defaultPublic="true">
+    <entry id="0x7f060000" name="design_appbar_state_list_animator" />
+    <entry id="0x7f060001" name="design_fab_hide_motion_spec" />
+    <entry id="0x7f060002" name="design_fab_show_motion_spec" />
+    <entry id="0x7f060003" name="mtrl_btn_state_list_anim" />
+    <entry id="0x7f060004" name="mtrl_btn_unelevated_state_list_anim" />
+    <entry id="0x7f060005" name="mtrl_chip_state_list_anim" />
+    <entry id="0x7f060006" name="mtrl_fab_hide_motion_spec" />
+    <entry id="0x7f060007" name="mtrl_fab_show_motion_spec" />
+    <entry id="0x7f060008" name="mtrl_fab_transformation_sheet_collapse_spec" />
+    <entry id="0x7f060009" name="mtrl_fab_transformation_sheet_expand_spec" />
+</type>

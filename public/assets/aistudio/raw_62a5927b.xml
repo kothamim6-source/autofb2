@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<resources>
+    <path name="sfx_click">res/raw/sfx_click.mp3</path>
+    <path name="sfx_start">res/raw/sfx_start.mp3</path>
+    <path name="sfx_success">res/raw/sfx_success.mp3</path>
+    <path name="suspend_alert">res/raw/suspend_alert.mp3</path>
+</resources>

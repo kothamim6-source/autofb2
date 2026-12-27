@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<type id="0x05" defaultPublic="true">
+    <entry id="0x7f050000" name="abc_fade_in" />
+    <entry id="0x7f050001" name="abc_fade_out" />
+    <entry id="0x7f050002" name="abc_grow_fade_in_from_bottom" />
+    <entry id="0x7f050003" name="abc_popup_enter" />
+    <entry id="0x7f050004" name="abc_popup_exit" />
+    <entry id="0x7f050005" name="abc_shrink_fade_out_from_bottom" />
+    <entry id="0x7f050006" name="abc_slide_in_bottom" />
+    <entry id="0x7f050007" name="abc_slide_in_top" />
+    <entry id="0x7f050008" name="abc_slide_out_bottom" />
+    <entry id="0x7f050009" name="abc_slide_out_top" />
+    <entry id="0x7f05000a" name="abc_tooltip_enter" />
+    <entry id="0x7f05000b" name="abc_tooltip_exit" />
+    <entry id="0x7f05000c" name="design_bottom_sheet_slide_in" />
+    <entry id="0x7f05000d" name="design_bottom_sheet_slide_out" />
+    <entry id="0x7f05000e" name="design_snackbar_in" />
+    <entry id="0x7f05000f" name="design_snackbar_out" />
+</type>

@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<type id="0x0c" defaultPublic="true">
+    <entry id="0x7f0c0000" name="design_snackbar_text_max_lines" />
+    <entry id="0x7f0c0001" name="app_bar_elevation_anim_duration" />
+    <entry id="0x7f0c0002" name="bottom_sheet_slide_duration" />
+    <entry id="0x7f0c0003" name="design_tab_indicator_anim_duration_ms" />
+    <entry id="0x7f0c0004" name="hide_password_duration" />
+    <entry id="0x7f0c0005" name="mtrl_btn_anim_delay_ms" />
+    <entry id="0x7f0c0006" name="mtrl_btn_anim_duration_ms" />
+    <entry id="0x7f0c0007" name="mtrl_chip_anim_duration" />
+    <entry id="0x7f0c0008" name="mtrl_tab_indicator_anim_duration_ms" />
+    <entry id="0x7f0c0009" name="show_password_duration" />
+    <entry id="0x7f0c000a" name="status_bar_notification_info_maxnum" />
+    <entry id="0x7f0c000b" name="abc_config_activityDefaultDur" />
+    <entry id="0x7f0c000c" name="abc_config_activityShortDur" />
+    <entry id="0x7f0c000d" name="cancel_button_image_alpha" />
+    <entry id="0x7f0c000e" name="config_tooltipAnimTime" />
+</type>

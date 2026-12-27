@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<resources>
+    <path name="ic_launcher_foreground">res/drawable-v24/ic_launcher_foreground.xml</path>
+    <path name="ic_launcher_foreground_1">res/drawable-v24/ic_launcher_foreground_1.xml</path>
+</resources>

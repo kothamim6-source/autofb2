@@ -1,0 +1,6 @@
+{
+  "name": "SmaliPatch — Fixed MainActivity",
+  "description": "Fixed and verified Android MainActivity.smali with bug breakdown, Before/After diffs, and one-click copy & download.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

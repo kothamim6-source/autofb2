@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AutoFbPro" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/fb_blue</item>
+        <item name="colorPrimaryVariant">#0F172A</item>
+        <item name="android:statusBarColor">#0F172A</item>
+    </style>
+</resources>

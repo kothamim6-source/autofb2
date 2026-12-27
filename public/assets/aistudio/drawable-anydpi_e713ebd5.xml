@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<resources>
+    <path name="design_ic_visibility">res/drawable-anydpi-v21/design_ic_visibility.xml</path>
+    <path name="design_ic_visibility_off">res/drawable-anydpi-v21/design_ic_visibility_off.xml</path>
+</resources>

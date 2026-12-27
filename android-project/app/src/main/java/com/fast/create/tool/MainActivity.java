@@ -1,0 +1,641 @@
+package com.fast.create.tool;
+
+import android.annotation.SuppressLint;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.View;
+import android.webkit.CookieManager;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.webkit.ProxyConfig;
+import androidx.webkit.ProxyController;
+import androidx.webkit.WebViewFeature;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+public class MainActivity extends AppCompatActivity {
+    private static final String PREFS_NAME = "AgentPrefs";
+    private static final String TARGET_URL = "https://limited.facebook.com";
+
+    private WebView webView;
+    private CookieManager cookieManager;
+    private SharedPreferences prefs;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Random random = new Random();
+
+    private ScrollView menuCard;
+    private LinearLayout mainMenuPanel;
+    private LinearLayout settingsPanel;
+    private LinearLayout proxyHudBar;
+    private TextView proxyHudText;
+    private TextView tvMenuTitle;
+
+    private final List<String> deviceNames = new ArrayList<>();
+    private final List<String> userAgents = new ArrayList<>();
+    private int defaultAgentCount = 0;
+    private int selectedAgentIndex = 0;
+    private boolean isDesktopMode = false;
+
+    private String savedNumber = "";
+    private String savedPassword = "";
+    private String saved2faSecret = "";
+    private String genderMode = "mixed";
+    private String namePrefix = "";
+    private Button btnDesktop;
+
+    private static final String[] MALE_FIRST = {
+        "Rahim","Karim","Abdul","Mohammad","Nurul","Fazlul","Shafiqul","Mahbubur",
+        "Tanvir","Sakib","Tamim","Mashrafe","Shakib","Mushfiqur","Hassan","Iqbal"
+    };
+    private static final String[] FEMALE_FIRST = {
+        "Fatima","Ayesha","Khadija","Roksana","Nasrin","Sadia","Jannatul","Farzana","Nusrat","Mehjabin"
+    };
+    private static final String[] LAST_NAMES = {
+        "Uddin","Ali","Islam","Haque","Rahman","Hossain","Ahmed","Khan","Chowdhury","Mahmud","Hasan","Sheikh"
+    };
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        savedNumber = prefs.getString("saved_number", "");
+        savedPassword = prefs.getString("saved_password", "");
+        saved2faSecret = prefs.getString("saved_2fa", "");
+        genderMode = prefs.getString("gender_mode", "mixed");
+        namePrefix = prefs.getString("name_prefix", "");
+
+        loadDefaultAgents();
+        loadCustomAgents();
+
+        webView = findViewById(R.id.webview);
+        menuCard = findViewById(R.id.menu_card);
+        mainMenuPanel = findViewById(R.id.panel_main_menu);
+        settingsPanel = findViewById(R.id.panel_settings_menu);
+        proxyHudBar = findViewById(R.id.proxy_hud_bar);
+        proxyHudText = findViewById(R.id.proxy_hud_text);
+        tvMenuTitle = findViewById(R.id.tv_menu_title);
+        btnDesktop = findViewById(R.id.btn_desktop);
+
+        cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUserAgentString(userAgents.get(0));
+        webView.setWebViewClient(new WebViewClient());
+        webView.loadUrl(TARGET_URL);
+
+        wireButtons();
+    }
+
+    private void wireButtons() {
+        findViewById(R.id.fab_menu_btn).setOnClickListener(v -> {
+            if (menuCard.getVisibility() == View.VISIBLE) {
+                menuCard.setVisibility(View.GONE);
+            } else {
+                menuCard.setVisibility(View.VISIBLE);
+            }
+        });
+
+        findViewById(R.id.btn_menu_close).setOnClickListener(v -> menuCard.setVisibility(View.GONE));
+
+        findViewById(R.id.fab_telegram_btn).setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/")));
+            } catch (Exception e) {
+                showToast("Telegram app not found");
+            }
+        });
+
+        findViewById(R.id.btn_open_settings).setOnClickListener(v -> {
+            mainMenuPanel.setVisibility(View.GONE);
+            settingsPanel.setVisibility(View.VISIBLE);
+            tvMenuTitle.setText("Settings PRO");
+        });
+
+        findViewById(R.id.btn_settings_back).setOnClickListener(v -> {
+            settingsPanel.setVisibility(View.GONE);
+            mainMenuPanel.setVisibility(View.VISIBLE);
+            tvMenuTitle.setText("Auto Fb PRO");
+        });
+
+        findViewById(R.id.btn_start_auto_cta).setOnClickListener(v -> handleStartAuto());
+        findViewById(R.id.btn_autocret).setOnClickListener(v -> handleStartAuto());
+
+        findViewById(R.id.btn_uid).setOnClickListener(v -> {
+            String cookies = cookieManager.getCookie(TARGET_URL);
+            String uid = extractCookieField(cookies, "c_user");
+            if ("Not Found".equals(uid)) showToast("UID not found");
+            else copyToClipboard("UID", uid);
+        });
+
+        findViewById(R.id.btn_cookies).setOnClickListener(v -> {
+            String cookies = cookieManager.getCookie(TARGET_URL);
+            if (cookies == null || cookies.isEmpty()) showToast("No active cookies");
+            else copyToClipboard("Cookies", cookies);
+        });
+
+        findViewById(R.id.btn_2fa).setOnClickListener(v -> {
+            if (saved2faSecret.isEmpty()) showOtpDialog();
+            else copyToClipboard("2FA Key", saved2faSecret);
+        });
+
+        findViewById(R.id.btn_contact_set).setOnClickListener(v -> showNumberDialog(false));
+        findViewById(R.id.btn_pw).setOnClickListener(v -> showPasswordDialog());
+        findViewById(R.id.btn_reload).setOnClickListener(v -> webView.reload());
+        findViewById(R.id.btn_otp).setOnClickListener(v -> showOtpDialog());
+        findViewById(R.id.btn_login_cookies).setOnClickListener(v -> showLoginCookiesDialog());
+        findViewById(R.id.btn_proxy).setOnClickListener(v -> showProxyDialog());
+        findViewById(R.id.btn_agent).setOnClickListener(v -> showAgentDialog());
+        findViewById(R.id.btn_desktop).setOnClickListener(v -> toggleDesktopMode());
+        findViewById(R.id.btn_clear).setOnClickListener(v -> showClearDialog());
+
+        findViewById(R.id.btn_temp_mail).setOnClickListener(v -> showTempMailDialog());
+        findViewById(R.id.btn_name_set).setOnClickListener(v -> showNameSetDialog());
+        findViewById(R.id.btn_pw_change).setOnClickListener(v -> showPasswordDialog());
+        findViewById(R.id.btn_contact_change).setOnClickListener(v -> showNumberDialog(false));
+        findViewById(R.id.btn_outlook_code).setOnClickListener(v -> showOutlookDialog());
+        findViewById(R.id.btn_help).setOnClickListener(v -> showHelpDialog());
+
+        findViewById(R.id.proxy_btn_off).setOnClickListener(v -> clearProxy());
+    }
+
+    private void handleStartAuto() {
+        if (savedNumber.isEmpty()) {
+            showNumberDialog(true);
+            return;
+        }
+        menuCard.setVisibility(View.GONE);
+        performAutoCretAutomation();
+    }
+
+    private String escapeJsString(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\")
+                .replace("'", "\\'")
+                .replace("\"", "\\\"")
+                .replace("\r", "\\r")
+                .replace("\n", "\\n");
+    }
+
+    private void performAutoCretAutomation() {
+        if (webView == null) return;
+        boolean isFemale = "female".equals(genderMode)
+                || (!"male".equals(genderMode) && random.nextBoolean());
+        String baseFirst = isFemale
+                ? FEMALE_FIRST[random.nextInt(FEMALE_FIRST.length)]
+                : MALE_FIRST[random.nextInt(MALE_FIRST.length)];
+        String first = namePrefix.isEmpty() ? baseFirst : (namePrefix + " " + baseFirst);
+        String last = LAST_NAMES[random.nextInt(LAST_NAMES.length)];
+        String pw = savedPassword.isEmpty() ? "FbTool@" + (1000 + random.nextInt(8999)) : savedPassword;
+        String day = String.valueOf(1 + random.nextInt(28));
+        String month = String.valueOf(1 + random.nextInt(12));
+        String year = String.valueOf(1996 + random.nextInt(8));
+
+        String js = "(function(){"
+                + "function fill(sel,v){var e=document.querySelector(sel);if(e){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}}"
+                + "fill('input[name=firstname]','" + escapeJsString(first) + "');"
+                + "fill('input[name=lastname]','" + escapeJsString(last) + "');"
+                + "fill('input[name=reg_email__]','" + escapeJsString(savedNumber) + "');"
+                + "fill('input[name=reg_passwd__]','" + escapeJsString(pw) + "');"
+                + "var d=document.querySelector('select[name=birthday_day]');if(d)d.value='" + day + "';"
+                + "var m=document.querySelector('select[name=birthday_month]');if(m)m.value='" + month + "';"
+                + "var y=document.querySelector('select[name=birthday_year]');if(y)y.value='" + year + "';"
+                + "})();";
+
+        webView.evaluateJavascript(js, null);
+        showToast("Auto Create Filled: " + first + " " + last);
+    }
+
+    private void showNumberDialog(boolean startAfterSave) {
+        EditText input = new EditText(this);
+        input.setHint("Number or Email...");
+        input.setText(savedNumber);
+        new AlertDialog.Builder(this)
+                .setTitle("Contact Set")
+                .setView(input)
+                .setPositiveButton("Save", (d, w) -> {
+                    savedNumber = input.getText().toString().trim();
+                    prefs.edit().putString("saved_number", savedNumber).apply();
+                    showToast("Saved Contact");
+                    if (startAfterSave && !savedNumber.isEmpty()) {
+                        performAutoCretAutomation();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showPasswordDialog() {
+        EditText input = new EditText(this);
+        input.setHint("Password...");
+        input.setText(savedPassword);
+        new AlertDialog.Builder(this)
+                .setTitle("Password Set")
+                .setView(input)
+                .setPositiveButton("Save", (d, w) -> {
+                    savedPassword = input.getText().toString().trim();
+                    prefs.edit().putString("saved_password", savedPassword).apply();
+                    showToast("Saved Password");
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showOtpDialog() {
+        EditText input = new EditText(this);
+        input.setHint("32-char Base32 Secret Key...");
+        input.setText(saved2faSecret);
+        new AlertDialog.Builder(this)
+                .setTitle("2FA Authenticator")
+                .setView(input)
+                .setPositiveButton("Generate & Copy", (d, w) -> {
+                    String raw = input.getText().toString().trim();
+                    saved2faSecret = raw;
+                    prefs.edit().putString("saved_2fa", raw).apply();
+                    try {
+                        String code = TotpHelper.generateTOTP(raw);
+                        copyToClipboard("2FA OTP", code);
+                    } catch (Exception e) {
+                        showToast("Invalid 2FA Secret: " + e.getMessage());
+                    }
+                })
+                .setNegativeButton("Back", null)
+                .show();
+    }
+
+    private void showLoginCookiesDialog() {
+        EditText input = new EditText(this);
+        input.setHint("c_user=1000...; xs=...; datr=...");
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        new AlertDialog.Builder(this)
+                .setTitle("Login Cookies")
+                .setView(input)
+                .setPositiveButton("Login Now", (d, w) -> {
+                    String raw = input.getText().toString().trim();
+                    if (!raw.isEmpty()) {
+                        for (String part : raw.split(";")) {
+                            cookieManager.setCookie(TARGET_URL, part.trim());
+                        }
+                        cookieManager.flush();
+                        webView.reload();
+                        showToast("Cookies Applied");
+                    }
+                })
+                .setNegativeButton("Back", null)
+                .show();
+    }
+
+    private void showProxyDialog() {
+        EditText input = new EditText(this);
+        input.setHint("host:port or host:port:user:pass");
+        new AlertDialog.Builder(this)
+                .setTitle("App Proxy")
+                .setView(input)
+                .setPositiveButton("Connect", (d, w) -> {
+                    String raw = input.getText().toString().trim();
+                    String[] parts = raw.split("[:|]");
+                    if (parts.length < 2) {
+                        showToast("Invalid format");
+                        return;
+                    }
+                    String proxyUrl = parts[0].trim() + ":" + parts[1].trim();
+                    if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+                        ProxyConfig cfg = new ProxyConfig.Builder().addProxyRule(proxyUrl).build();
+                        ProxyController.getInstance().setProxyOverride(cfg, mainHandler::post, () -> {
+                            proxyHudText.setText("Proxy: " + proxyUrl);
+                            proxyHudBar.setVisibility(View.VISIBLE);
+                            showToast("Proxy Connected: " + proxyUrl);
+                        });
+                    } else {
+                        showToast("Proxy override unsupported on this WebView");
+                    }
+                })
+                .setNegativeButton("Back", null)
+                .show();
+    }
+
+    private void clearProxy() {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+            ProxyController.getInstance().clearProxyOverride(mainHandler::post, () -> {
+                proxyHudBar.setVisibility(View.GONE);
+                showToast("Proxy Disconnected");
+            });
+        } else {
+            proxyHudBar.setVisibility(View.GONE);
+        }
+    }
+
+    private void showAgentDialog() {
+        RadioGroup rg = new RadioGroup(this);
+        rg.setPadding(32, 16, 32, 16);
+        for (int i = 0; i < deviceNames.size(); i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(deviceNames.get(i));
+            rb.setId(i);
+            rg.addView(rb);
+        }
+        rg.check(selectedAgentIndex);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(rg);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Device Profiles")
+                .setView(scroll)
+                .setPositiveButton("Apply", (d, w) -> {
+                    int checked = rg.getCheckedRadioButtonId();
+                    if (checked >= 0 && checked < userAgents.size()) {
+                        selectedAgentIndex = checked;
+                        webView.getSettings().setUserAgentString(userAgents.get(checked));
+                        webView.reload();
+                        showToast("Applied: " + deviceNames.get(checked));
+                    }
+                })
+                .setNeutralButton("Custom UA", (d, w) -> showAddCustomAgentDialog())
+                .setNegativeButton("Back", null)
+                .show();
+    }
+
+    private void showAddCustomAgentDialog() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(40, 20, 40, 10);
+
+        EditText nameEt = new EditText(this);
+        nameEt.setHint("Device Name (e.g. Pixel 8 FB)");
+        EditText uaEt = new EditText(this);
+        uaEt.setHint("Mozilla/5.0 (...) AppleWebKit/537.36 ...");
+
+        layout.addView(nameEt);
+        layout.addView(uaEt);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Add Custom Agent")
+                .setView(layout)
+                .setPositiveButton("Save Agent", (d, w) -> {
+                    String ua = uaEt.getText().toString().trim();
+                    if (!ua.contains("Mozilla/5.0")) {
+                        showToast("Invalid User-Agent (must contain Mozilla/5.0)");
+                        return;
+                    }
+                    String name = nameEt.getText().toString().trim();
+                    if (name.isEmpty()) name = "Custom Agent " + (deviceNames.size() + 1);
+                    addAgent(name, ua);
+                    saveCustomAgents();
+                    selectedAgentIndex = userAgents.size() - 1;
+                    webView.getSettings().setUserAgentString(ua);
+                    webView.reload();
+                    showToast("Saved Custom Agent: " + name);
+                })
+                .setNegativeButton("Back", null)
+                .show();
+    }
+
+    private void saveCustomAgents() {
+        StringBuilder namesSb = new StringBuilder();
+        StringBuilder uasSb = new StringBuilder();
+        for (int i = defaultAgentCount; i < deviceNames.size(); i++) {
+            if (namesSb.length() > 0) {
+                namesSb.append("||");
+                uasSb.append("||");
+            }
+            namesSb.append(deviceNames.get(i));
+            uasSb.append(userAgents.get(i));
+        }
+        prefs.edit()
+                .putString("custom_device_names", namesSb.toString())
+                .putString("custom_user_agents", uasSb.toString())
+                .apply();
+    }
+
+    private void showTempMailDialog() {
+        String email = "oliverwilson" + (100 + random.nextInt(899)) + "@ruutukf.com";
+        new AlertDialog.Builder(this)
+                .setTitle("Temp Mail")
+                .setMessage("Generated Temp Mail:\n" + email)
+                .setPositiveButton("Use & Copy", (d, w) -> {
+                    savedNumber = email;
+                    prefs.edit().putString("saved_number", email).apply();
+                    copyToClipboard("Temp Mail", email);
+                })
+                .setNeutralButton("New Mail", (d, w) -> showTempMailDialog())
+                .setNegativeButton("Back", null)
+                .show();
+    }
+
+    private void showNameSetDialog() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(40, 20, 40, 10);
+
+        RadioGroup rg = new RadioGroup(this);
+        String[] modes = {"mixed", "male", "female"};
+        String[] labels = {"Mixed (Random)", "Male Only", "Female Only"};
+        for (int i = 0; i < modes.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(labels[i]);
+            rb.setId(i);
+            rg.addView(rb);
+            if (modes[i].equals(genderMode)) rg.check(i);
+        }
+
+        EditText prefixEt = new EditText(this);
+        prefixEt.setHint("Optional Prefix (e.g. Md)");
+        prefixEt.setText(namePrefix);
+
+        layout.addView(rg);
+        layout.addView(prefixEt);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Name Set")
+                .setView(layout)
+                .setPositiveButton("Apply", (d, w) -> {
+                    int idx = rg.getCheckedRadioButtonId();
+                    if (idx >= 0 && idx < modes.length) {
+                        genderMode = modes[idx];
+                    }
+                    namePrefix = prefixEt.getText().toString().trim();
+                    prefs.edit()
+                            .putString("gender_mode", genderMode)
+                            .putString("name_prefix", namePrefix)
+                            .apply();
+                    showToast("Name Set Updated");
+                })
+                .setNegativeButton("Back", null)
+                .show();
+    }
+
+    private void showOutlookDialog() {
+        EditText input = new EditText(this);
+        input.setHint("email@hotmail.com|pass|refresh_token|client_id");
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        new AlertDialog.Builder(this)
+                .setTitle("Outlook Code")
+                .setView(input)
+                .setPositiveButton("Save Line", (d, w) -> {
+                    String line = input.getText().toString().trim();
+                    if (line.contains("@")) {
+                        copyToClipboard("Outlook", line);
+                        showToast("Outlook account ready for code fetch");
+                    } else {
+                        showToast("Invalid Outlook line format");
+                    }
+                })
+                .setNegativeButton("Back", null)
+                .show();
+    }
+
+    private void showHelpDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("Help & Support")
+                .setMessage("• Tap top-right Auto Fb floating button to open Menu & Settings.\n"
+                        + "• Tap START AUTO CREATE to auto-fill Facebook signup fields.\n"
+                        + "• Use Login Cookies, Temp Mail, 2FA OTP & Proxy from Settings.")
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void toggleDesktopMode() {
+        isDesktopMode = !isDesktopMode;
+        if (isDesktopMode) {
+            webView.getSettings().setUserAgentString(
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+            webView.loadUrl("https://www.facebook.com");
+            if (btnDesktop != null) btnDesktop.setText("Desktop Mode (ON)");
+            showToast("Desktop Mode ON");
+        } else {
+            webView.getSettings().setUserAgentString(userAgents.get(selectedAgentIndex));
+            webView.loadUrl(TARGET_URL);
+            if (btnDesktop != null) btnDesktop.setText("Desktop Mode (OFF)");
+            showToast("Mobile Mode ON");
+        }
+    }
+
+    private void showClearDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("All Clear")
+                .setMessage("আপনি কি নিশ্চিত যে আপনি সমস্ত কুকিজ, ক্যাশে, নম্বর এবং পাসওয়ার্ড মুছে ফেলতে চান?")
+                .setPositiveButton("ALL CLEAR", (d, w) -> {
+                    cookieManager.removeAllCookies(null);
+                    cookieManager.flush();
+                    webView.clearCache(true);
+                    savedNumber = "";
+                    savedPassword = "";
+                    prefs.edit().clear().apply();
+                    webView.reload();
+                    showToast("Cleared all data");
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private String extractCookieField(String cookies, String key) {
+        if (cookies == null || key == null) return "Not Found";
+        for (String part : cookies.split(";")) {
+            String t = part.trim();
+            if (t.startsWith(key + "=")) {
+                return t.substring(key.length() + 1).trim();
+            }
+        }
+        return "Not Found";
+    }
+
+    private void copyToClipboard(String label, String value) {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null && value != null) {
+            cm.setPrimaryClip(ClipData.newPlainText(label, value));
+            showToast(label + " Copied");
+        }
+    }
+
+    private void showToast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    private void loadDefaultAgents() {
+        addAgent("Update Msgnr-580", "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36 [FBAN/FB4A;FBAV/580.0.0.49.91]");
+        addAgent("Update FB-580", "Mozilla/5.0 (Linux; Android 13; Pixel 7 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36 [FBAN/FB4A;FBAV/580.0.0.51.74]");
+        addAgent("Update Lite-532", "Mozilla/5.0 (Linux; Android 12; SM-A525F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.0.0 Mobile Safari/537.36 [FBAN/FBLite;FBAV/532.0.0.0.62]");
+        addAgent("SM J3 Msgnr-138", "Mozilla/5.0 (Linux; Android 7.0; SM-J320FN) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/103.0.0.0 Mobile Safari/537.36");
+        addAgent("iP 5S Msngr-138", "Mozilla/5.0 (iPhone; CPU iPhone OS 12_5_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1");
+        addAgent("iP_messenger_209", "Mozilla/5.0 (iPhone; CPU iPhone OS 15_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6.6 Mobile/15E148 Safari/604.1");
+        addAgent("iphon_lite-488", "Mozilla/5.0 (iPhone; CPU iPhone OS 14_8_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.1.2 Mobile/15E148 Safari/604.1");
+        addAgent("iP_official_566", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1");
+        addAgent("Samsung official", "Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+        addAgent("Windows-7 fb", "Mozilla/5.0 (Windows NT 6.1; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36");
+        addAgent("Windows-10 fb", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        addAgent("Default Android", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36");
+        addAgent("Default Desktop", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        defaultAgentCount = deviceNames.size();
+    }
+
+    private void addAgent(String name, String ua) {
+        deviceNames.add(name);
+        userAgents.add(ua);
+    }
+
+    private void loadCustomAgents() {
+        String names = prefs.getString("custom_device_names", "");
+        String uas = prefs.getString("custom_user_agents", "");
+        if (!names.isEmpty() && !uas.isEmpty()) {
+            String[] nArr = names.split("\\|\\|");
+            String[] uArr = uas.split("\\|\\|");
+            int count = Math.min(nArr.length, uArr.length);
+            for (int i = 0; i < count; i++) {
+                if (!nArr[i].trim().isEmpty() && !uArr[i].trim().isEmpty()) {
+                    addAgent(nArr[i].trim(), uArr[i].trim());
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (menuCard != null && menuCard.getVisibility() == View.VISIBLE) {
+            menuCard.setVisibility(View.GONE);
+            return;
+        }
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null);
+        if (webView != null) {
+            webView.destroy();
+        }
+        super.onDestroy();
+    }
+}
